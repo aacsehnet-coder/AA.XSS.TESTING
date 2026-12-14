@@ -1,0 +1,174 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>XSS Practice Lab</title>
+  <style>
+    :root { color-scheme: light; font-family: system-ui, sans-serif; }
+    * { box-sizing: border-box; }
+    body { margin: 0; background: #f3f5f9; color: #172033; }
+    header { background: #18243b; color: white; padding: 28px 20px; }
+    header, main { max-width: 100%; }
+    header p { max-width: 850px; color: #d8e0ef; }
+    main { max-width: 1050px; margin: 24px auto; padding: 0 18px 40px; }
+    .notice { background: #fff4d8; border: 1px solid #e8c66b; padding: 14px 16px; border-radius: 10px; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit,minmax(280px,1fr)); gap: 16px; margin-top: 18px; }
+    section { background: white; border: 1px solid #dce2ec; border-radius: 12px; padding: 18px; box-shadow: 0 3px 12px #1720330a; }
+    h2 { font-size: 1.12rem; margin: 0 0 8px; }
+    p, small { line-height: 1.5; color: #536078; }
+    label { display: block; font-weight: 600; margin: 12px 0 5px; }
+    input, textarea { width: 100%; border: 1px solid #bdc7d8; border-radius: 7px; padding: 10px; font: inherit; }
+    textarea { min-height: 72px; resize: vertical; }
+    button { margin-top: 12px; border: 0; border-radius: 7px; background: #2858b8; color: white; padding: 10px 14px; font-weight: 650; cursor: pointer; }
+    button.secondary { background: #536078; }
+    .output { margin-top: 12px; min-height: 44px; padding: 10px; border: 1px dashed #aab6c8; border-radius: 7px; overflow-wrap: anywhere; }
+    code { background: #edf1f7; padding: 2px 5px; border-radius: 4px; }
+    footer { color: #65718a; font-size: .9rem; padding: 10px 0; }
+  </style>
+</head>
+<body>
+<header>
+  <h1>XSS Practice Lab</h1>
+  <p>A deliberately insecure, six-input training page for understanding reflected, stored, and DOM-based cross-site scripting. Use only in a private lab that you control.</p>
+</header>
+
+<main>
+  <div class="notice">
+    <strong>Safety:</strong> This page intentionally contains unsafe output handling. Do not collect real data, add login forms, or use it for visitors. Prefer localhost or a private test environment; a public GitHub Pages URL exposes the vulnerable page to anyone.
+  </div>
+
+  <div class="grid">
+    <section>
+      <h2>1. Reflected XSS — search</h2>
+      <p>Input is reflected into the result using an unsafe HTML sink.</p>
+      <label for="searchInput">Search term</label>
+      <input id="searchInput" placeholder="Try a harmless HTML / XSS test string">
+      <button onclick="runSearch()">Search</button>
+      <div id="searchOutput" class="output">Search results will appear here.</div>
+    </section>
+
+    <section>
+      <h2>2. Stored XSS — guestbook</h2>
+      <p>Entries are saved in this browser's local storage and rendered unsafely when loaded.</p>
+      <label for="guestName">Display name</label>
+      <input id="guestName" placeholder="Your display name">
+      <label for="guestMessage">Message</label>
+      <textarea id="guestMessage" placeholder="Write a guestbook message"></textarea>
+      <button onclick="addGuestbookEntry()">Post entry</button>
+      <button class="secondary" onclick="clearGuestbook()">Clear entries</button>
+      <div id="guestbookOutput" class="output">Guestbook entries will appear here.</div>
+    </section>
+
+    <section>
+      <h2>3. DOM XSS — URL fragment</h2>
+      <p>Text after <code>#</code> is read from the URL and inserted into the page as HTML.</p>
+      <label for="fragmentInput">Fragment value</label>
+      <input id="fragmentInput" placeholder="Text to place in the URL fragment">
+      <button onclick="setFragment()">Update fragment</button>
+      <div id="fragmentOutput" class="output">Fragment output will appear here.</div>
+    </section>
+
+    <section>
+      <h2>4. HTML attribute context</h2>
+      <p>User input is placed inside an HTML attribute without safe encoding.</p>
+      <label for="profileColor">Profile title / attribute test</label>
+      <input id="profileColor" placeholder="Profile title">
+      <button onclick="renderProfile()">Preview profile</button>
+      <div id="profileOutput" class="output">Profile preview will appear here.</div>
+    </section>
+
+    <section>
+      <h2>5. HTML body context — feedback</h2>
+      <p>Feedback is rendered as HTML rather than plain text.</p>
+      <label for="feedbackInput">Feedback</label>
+      <textarea id="feedbackInput" placeholder="Enter feedback"></textarea>
+      <button onclick="submitFeedback()">Submit feedback</button>
+      <div id="feedbackOutput" class="output">Feedback preview will appear here.</div>
+    </section>
+
+    <section>
+      <h2>6. DOM-based greeting</h2>
+      <p>A query parameter is read and inserted into the DOM using an unsafe sink.</p>
+      <label for="greetingInput">Name in query parameter</label>
+      <input id="greetingInput" placeholder="Name for greeting">
+      <button onclick="setGreeting()">Create greeting URL</button>
+      <div id="greetingOutput" class="output">Greeting will appear here.</div>
+    </section>
+  </div>
+
+  <footer>Training note: use browser DevTools to inspect sources and sinks. After practicing, compare each unsafe sink with safe alternatives such as <code>textContent</code>, DOM APIs, contextual output encoding, and a restrictive Content Security Policy.</footer>
+</main>
+
+<script>
+  // LAB 1: Reflected XSS — intentionally unsafe innerHTML.
+  function runSearch() {
+    const value = document.getElementById('searchInput').value;
+    document.getElementById('searchOutput').innerHTML =
+      'You searched for: <strong>' + value + '</strong>';
+  }
+
+  // LAB 2: Stored XSS — localStorage persistence + intentionally unsafe rendering.
+  function readGuestbook() {
+    const entries = JSON.parse(localStorage.getItem('xssLabGuestbook') || '[]');
+    document.getElementById('guestbookOutput').innerHTML = entries.map(entry =>
+      '<p><strong>' + entry.name + '</strong>: ' + entry.message + '</p>'
+    ).join('') || 'No entries yet.';
+  }
+  function addGuestbookEntry() {
+    const entries = JSON.parse(localStorage.getItem('xssLabGuestbook') || '[]');
+    entries.push({
+      name: document.getElementById('guestName').value,
+      message: document.getElementById('guestMessage').value
+    });
+    localStorage.setItem('xssLabGuestbook', JSON.stringify(entries));
+    readGuestbook();
+  }
+  function clearGuestbook() {
+    localStorage.removeItem('xssLabGuestbook');
+    readGuestbook();
+  }
+
+  // LAB 3: DOM XSS — URL fragment becomes HTML.
+  function renderFragment() {
+    document.getElementById('fragmentOutput').innerHTML =
+      'Fragment says: ' + decodeURIComponent(location.hash.slice(1));
+  }
+  function setFragment() {
+    location.hash = encodeURIComponent(document.getElementById('fragmentInput').value);
+    renderFragment();
+  }
+
+  // LAB 4: Attribute-context injection — intentionally unsafe string-built HTML.
+  function renderProfile() {
+    const value = document.getElementById('profileColor').value;
+    document.getElementById('profileOutput').innerHTML =
+      '<div title="' + value + '">Profile preview</div>';
+  }
+
+  // LAB 5: HTML body context — intentionally unsafe innerHTML.
+  function submitFeedback() {
+    const value = document.getElementById('feedbackInput').value;
+    document.getElementById('feedbackOutput').innerHTML = '<p>' + value + '</p>';
+  }
+
+  // LAB 6: Query parameter source -> unsafe DOM sink.
+  function renderGreeting() {
+    const params = new URLSearchParams(location.search);
+    const name = params.get('name') || '';
+    document.getElementById('greetingOutput').innerHTML = 'Hello, ' + name + '!';
+  }
+  function setGreeting() {
+    const name = document.getElementById('greetingInput').value;
+    const url = new URL(location.href);
+    url.searchParams.set('name', name);
+    history.pushState({}, '', url);
+    renderGreeting();
+  }
+
+  readGuestbook();
+  renderFragment();
+  renderGreeting();
+</script>
+</body>
+</html>
